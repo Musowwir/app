@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Base64 Image Studio — Resize & Kompres Lokal</title>
+
+  <!-- Font Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: '#c40200',
+            'brand-dark': '#c9101b',
+            'brand-soft': '#fef2f2',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Pola checkerboard untuk area transparansi gambar */
+    .checkerboard {
+      background-color: #f8fafc;
+      background-image:
+        linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+        linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    }
+
+    /* Styling range slider aksen brand */
+    input[type="range"] {
+      accent-color: #ee1522;
+    }
+  </style>
+</head>
+<body class="bg-[#f8fafc] text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="h-10 w-10 rounded-xl bg-brand text-white flex items-center justify-center shadow-sm">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">Base64 Image Studio</h1>
+          <p class="text-xs sm:text-sm text-slate-500">Decode, resize, bandingkan, &amp; konversi ulang Base64 100% lokal di browser</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button
+          id="btnSample"
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:border-brand hover:text-brand hover:bg-brand-soft transition cursor-pointer"
+        >
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          Contoh Gambar
+        </button>
+        <button
+          id="btnClear"
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition cursor-pointer"
+        >
+          Bersihkan
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Konten Utama -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 flex-1">
+
+    <!-- Baris 1: Input Base64 & Preview -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- 1. Bagian Input Base64 -->
+      <section class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 flex flex-col">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h2 class="text-base font-semibold text-slate-900 flex items-center gap-2">
+            <span class="inline-flex items-center justify-center h-6 w-6 rounded-lg bg-brand-soft text-brand text-xs font-bold">1</span>
+            Tempel Data Base64
+          </h2>
+          <span id="inputCharCount" class="text-xs font-medium text-slate-400">0 karakter</span>
+        </div>
+
+        <p class="text-xs text-slate-500 mb-3">
+          Mendukung format Data URL lengkap (<code class="bg-slate-100 px-1 py-0.5 rounded text-slate-700">data:image/png;base64,...</code>) maupun string Base64 mentah.
+        </p>
+
+        <textarea
+          id="inputBase64"
+          rows="10"
+          placeholder="Tempelkan string data:image/png;base64,... di sini"
+          class="w-full flex-1 rounded-xl border border-slate-200 bg-slate-50 p-3.5 font-mono text-xs text-slate-700 placeholder:text-slate-400 focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/15 resize-y min-h-[220px]"
+        ></textarea>
+
+        <div id="inputError" class="hidden mt-3 rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-700 font-medium"></div>
+
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+          <span class="text-[11px] text-slate-400 flex items-center gap-1">
+            <svg class="h-3.5 w-3.5 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+            Diproses lokal, tidak diunggah ke server
+          </span>
+          <button
+            id="btnDecode"
+            type="button"
+            class="rounded-xl bg-brand px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-brand-dark transition shadow-sm cursor-pointer"
+          >
+            Muat Gambar
+          </button>
+        </div>
+      </section>
+
+      <!-- 2. Bagian Preview & Info Gambar Asli -->
+      <section class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h2 class="text-base font-semibold text-slate-900 flex items-center gap-2">
+            <span class="inline-flex items-center justify-center h-6 w-6 rounded-lg bg-brand-soft text-brand text-xs font-bold">2</span>
+            Preview &amp; Info Gambar
+          </h2>
+          <div class="flex items-center gap-2">
+            <!-- Toggle Mode Preview: Asli vs Split Before/After -->
+            <div id="previewModeToggle" class="hidden inline-flex items-center rounded-xl bg-slate-100 p-0.5 text-xs font-semibold">
+              <button id="btnModeSingle" type="button" class="rounded-lg bg-white px-2.5 py-1 text-slate-900 shadow-sm transition cursor-pointer">Asli</button>
+              <button id="btnModeSplit" type="button" class="rounded-lg px-2.5 py-1 text-slate-500 hover:text-slate-800 transition cursor-pointer">Split Before/After</button>
+            </div>
+            <span id="originalBadge" class="hidden rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600"></span>
+          </div>
+        </div>
+
+        <!-- Kotak Preview Checkerboard -->
+        <div id="previewBox" class="checkerboard rounded-xl border border-slate-200 flex items-center justify-center min-h-[260px] sm:min-h-[320px] p-4 overflow-hidden relative flex-1 select-none">
+          <!-- Mode Single (Asli) -->
+          <img
+            id="originalPreview"
+            alt="Preview Gambar Asli"
+            class="hidden max-w-full max-h-[360px] object-contain rounded-lg shadow-sm"
+          />
+
+          <!-- Mode Split Before/After -->
+          <div id="splitContainer" class="hidden relative inline-block max-w-full max-h-[360px] overflow-hidden rounded-lg shadow-sm cursor-ew-resize touch-none">
+            <!-- Gambar Hasil (After - Layer Bawah) -->
+            <img id="splitAfterImg" alt="Hasil Resize" class="block max-w-full max-h-[360px] w-auto h-auto object-contain pointer-events-none select-none" />
+            <!-- Gambar Asli (Before - Layer Atas terpotong clip-path) -->
+            <img id="splitBeforeImg" alt="Gambar Asli" class="absolute inset-0 w-full h-full object-contain pointer-events-none select-none" style="clip-path: inset(0 50% 0 0);" />
+            <!-- Garis & Handle Divider -->
+            <div id="splitDivider" class="absolute inset-y-0 left-1/2 -translate-x-1/2 w-0.5 bg-white shadow-[0_0_6px_rgba(15,23,42,0.5)] pointer-events-none">
+              <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-brand text-white border-2 border-white shadow-md flex items-center justify-center">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l-3 3 3 3m8-6l3 3-3 3" />
+                </svg>
+              </div>
+            </div>
+            <!-- Label Sebelum / Sesudah -->
+            <span class="absolute top-2.5 left-2.5 rounded-md bg-slate-900/75 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white pointer-events-none">Asli</span>
+            <span class="absolute top-2.5 right-2.5 rounded-md bg-brand/90 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white pointer-events-none">Hasil</span>
+          </div>
+
+          <div id="previewEmptyState" class="text-center max-w-xs py-8">
+            <div class="mx-auto mb-3 h-12 w-12 rounded-2xl bg-white border border-slate-200 flex items-center justify-center text-slate-400 shadow-sm">
+              <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+            </div>
+            <p class="text-sm font-semibold text-slate-700">Belum ada gambar dimuat</p>
+            <p class="text-xs text-slate-500 mt-1">Tempel data Base64 di sebelah kiri atau klik <strong>Contoh Gambar</strong> di atas.</p>
+          </div>
+        </div>
+
+        <!-- Kartu Metadata Asli -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
+          <div class="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
+            <span class="block text-[11px] font-medium text-slate-500 uppercase tracking-wide">Format</span>
+            <span id="metaFormat" class="block text-sm font-bold text-slate-900 mt-0.5">—</span>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
+            <span class="block text-[11px] font-medium text-slate-500 uppercase tracking-wide">Lebar Asli</span>
+            <span id="metaWidth" class="block text-sm font-bold text-slate-900 mt-0.5">—</span>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
+            <span class="block text-[11px] font-medium text-slate-500 uppercase tracking-wide">Tinggi Asli</span>
+            <span id="metaHeight" class="block text-sm font-bold text-slate-900 mt-0.5">—</span>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
+            <span class="block text-[11px] font-medium text-slate-500 uppercase tracking-wide">Ukuran Data</span>
+            <span id="metaSize" class="block text-sm font-bold text-slate-900 mt-0.5">—</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Baris 2: Pengaturan Ulang Ukuran & Output -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-semibold text-slate-900 flex items-center gap-2">
+            <span class="inline-flex items-center justify-center h-6 w-6 rounded-lg bg-brand-soft text-brand text-xs font-bold">3</span>
+            Atur Ulang Ukuran &amp; Data Base64 Terbaru
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">Ubah lebar gambar untuk menyesuaikan dimensi dan data biner/Base64 secara otomatis.</p>
+        </div>
+
+        <div id="sizeDeltaBadge" class="hidden rounded-full px-3 py-1 text-xs font-semibold"></div>
+      </div>
+
+      <!-- Kontrol Resize -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-end bg-slate-50 rounded-2xl border border-slate-200 p-4 sm:p-5">
+        <!-- Slider & Input Lebar -->
+        <div class="md:col-span-5 space-y-2">
+          <div class="flex items-center justify-between">
+            <label for="inputWidth" class="text-xs font-semibold text-slate-700">Lebar Baru (px)</label>
+            <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none">
+              <input id="lockAspect" type="checkbox" checked class="rounded border-slate-300 text-brand focus:ring-brand" />
+              Kunci Rasio Aspek
+            </label>
+          </div>
+          <div class="flex items-center gap-3">
+            <input
+              id="rangeWidth"
+              type="range"
+              min="16"
+              max="2000"
+              value="600"
+              disabled
+              class="flex-1 h-2 bg-slate-200 rounded-lg cursor-pointer disabled:opacity-40"
+            />
+            <input
+              id="inputWidth"
+              type="number"
+              min="16"
+              max="4096"
+              disabled
+              placeholder="px"
+              class="w-24 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 text-center focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 disabled:bg-slate-100 disabled:text-slate-400"
+            />
+          </div>
+          <!-- Preset Cepat -->
+          <div class="flex flex-wrap items-center gap-1.5 pt-1">
+            <span class="text-[11px] text-slate-400 mr-1">Preset:</span>
+            <button type="button" data-scale="0.25" disabled class="preset-btn rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:border-brand hover:text-brand disabled:opacity-40 transition cursor-pointer">25%</button>
+            <button type="button" data-scale="0.5" disabled class="preset-btn rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:border-brand hover:text-brand disabled:opacity-40 transition cursor-pointer">50%</button>
+            <button type="button" data-scale="0.75" disabled class="preset-btn rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:border-brand hover:text-brand disabled:opacity-40 transition cursor-pointer">75%</button>
+            <button type="button" data-scale="1" disabled class="preset-btn rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:border-brand hover:text-brand disabled:opacity-40 transition cursor-pointer">100%</button>
+          </div>
+        </div>
+
+        <!-- Input Tinggi -->
+        <div class="md:col-span-2 space-y-2">
+          <label for="inputHeight" class="block text-xs font-semibold text-slate-700">Tinggi Baru (px)</label>
+          <input
+            id="inputHeight"
+            type="number"
+            min="16"
+            max="4096"
+            disabled
+            placeholder="px"
+            class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 text-center focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 disabled:bg-slate-100 disabled:text-slate-400"
+          />
+        </div>
+
+        <!-- Format Output -->
+        <div class="md:col-span-3 space-y-2">
+          <label for="selectFormat" class="block text-xs font-semibold text-slate-700">Format Output</label>
+          <select
+            id="selectFormat"
+            disabled
+            class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 disabled:bg-slate-100 disabled:text-slate-400"
+          >
+            <option value="image/png">PNG (Lossless / Transparan)</option>
+            <option value="image/jpeg">JPEG (Ukuran Kecil)</option>
+            <option value="image/webp">WebP (Modern &amp; Hemat)</option>
+          </select>
+        </div>
+
+        <!-- Tombol Terapkan -->
+        <div class="md:col-span-2">
+          <button
+            id="btnApply"
+            type="button"
+            disabled
+            class="w-full rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          >
+            Perbarui
+          </button>
+        </div>
+
+        <!-- Slider Kualitas (muncul untuk JPEG / WebP) -->
+        <div id="qualityWrapper" class="hidden md:col-span-12 pt-2 border-t border-slate-200 flex flex-wrap items-center gap-4">
+          <label for="rangeQuality" class="text-xs font-semibold text-slate-700 min-w-[130px]">
+            Kualitas Kompresi: <span id="qualityValue" class="text-brand font-bold">85%</span>
+          </label>
+          <input
+            id="rangeQuality"
+            type="range"
+            min="10"
+            max="100"
+            value="85"
+            class="flex-1 min-w-[180px] h-2 bg-slate-200 rounded-lg cursor-pointer"
+          />
+          <span class="text-[11px] text-slate-500">Berlaku untuk format JPEG dan WebP</span>
+        </div>
+      </div>
+
+      <!-- Ringkasan & Aksi Output -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-4">
+          <div class="h-14 w-14 rounded-xl border border-slate-200 checkerboard flex items-center justify-center overflow-hidden shrink-0">
+            <img id="outputPreview" alt="Hasil Resize" class="hidden max-h-full max-w-full object-contain" />
+            <span id="outputPreviewEmpty" class="text-[10px] text-slate-400 font-medium">N/A</span>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-900">
+              <span id="outDimensions">—</span>
+              <span class="text-slate-300">•</span>
+              <span id="outFormatLabel">—</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500 mt-0.5">
+              <span>Ukuran estimasi: <strong id="outSize" class="text-slate-700">—</strong></span>
+              <span class="text-slate-300">|</span>
+              <span id="outChars">0 karakter</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button
+            id="btnCopy"
+            type="button"
+            disabled
+            class="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark transition shadow-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          >
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            <span id="copyBtnText">Salin Base64</span>
+          </button>
+          <button
+            id="btnDownload"
+            type="button"
+            disabled
+            class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          >
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Unduh Gambar
+          </button>
+        </div>
+      </div>
+
+      <!-- Textarea Output Base64 -->
+      <div class="space-y-3">
+        <!-- Toolbar Toggle Raw vs Data URL & Copy Snippet -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
+          <div class="inline-flex items-center rounded-xl bg-slate-100 p-1 text-xs font-semibold w-fit">
+            <button id="btnOutDataUrl" type="button" class="rounded-lg bg-white px-3 py-1.5 text-slate-900 shadow-sm transition cursor-pointer">Data URL</button>
+            <button id="btnOutRaw" type="button" class="rounded-lg px-3 py-1.5 text-slate-500 hover:text-slate-800 transition cursor-pointer">Raw Base64</button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnCopyImgTag" type="button" disabled class="snippet-btn inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-brand hover:text-brand hover:bg-brand-soft transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+              Salin &lt;img&gt;
+            </button>
+            <button id="btnCopyCss" type="button" disabled class="snippet-btn inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-brand hover:text-brand hover:bg-brand-soft transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+              Salin CSS
+            </button>
+            <button id="btnCopyMd" type="button" disabled class="snippet-btn inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-brand hover:text-brand hover:bg-brand-soft transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+              Salin Markdown
+            </button>
+          </div>
+        </div>
+
+        <textarea
+          id="outputBase64"
+          rows="4"
+          readonly
+          placeholder="String Data URL Base64 hasil resize akan muncul di sini..."
+          class="w-full rounded-xl border border-slate-200 bg-slate-50 p-3.5 font-mono text-xs text-slate-700 placeholder:text-slate-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 resize-y"
+        ></textarea>
+      </div>
+    </section>
+  </main>
+
+  <!-- Toast Notifikasi -->
+  <div
+    id="toast"
+    class="fixed bottom-5 right-5 z-50 translate-y-16 opacity-0 pointer-events-none transition-all duration-300 rounded-xl bg-slate-900 text-white px-4 py-2.5 text-xs sm:text-sm font-medium shadow-lg"
+  ></div>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200 bg-white mt-auto">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 text-center text-xs text-slate-500">
+      Base64 Image Studio &bull; Semua konversi gambar dijalankan langsung di perangkat Anda menggunakan HTML5 Canvas.
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      // Referensi Elemen DOM
+      const inputBase64 = document.getElementById('inputBase64');
+      const inputCharCount = document.getElementById('inputCharCount');
+      const inputError = document.getElementById('inputError');
+      const btnDecode = document.getElementById('btnDecode');
+      const btnSample = document.getElementById('btnSample');
+      const btnClear = document.getElementById('btnClear');
+
+      const originalPreview = document.getElementById('originalPreview');
+      const previewEmptyState = document.getElementById('previewEmptyState');
+      const originalBadge = document.getElementById('originalBadge');
+      const previewModeToggle = document.getElementById('previewModeToggle');
+      const btnModeSingle = document.getElementById('btnModeSingle');
+      const btnModeSplit = document.getElementById('btnModeSplit');
+      const splitContainer = document.getElementById('splitContainer');
+      const splitBeforeImg = document.getElementById('splitBeforeImg');
+      const splitAfterImg = document.getElementById('splitAfterImg');
+      const splitDivider = document.getElementById('splitDivider');
+      const metaFormat = document.getElementById('metaFormat');
+      const metaWidth = document.getElementById('metaWidth');
+      const metaHeight = document.getElementById('metaHeight');
+      const metaSize = document.getElementById('metaSize');
+
+      const rangeWidth = document.getElementById('rangeWidth');
+      const inputWidth = document.getElementById('inputWidth');
+      const inputHeight = document.getElementById('inputHeight');
+      const lockAspect = document.getElementById('lockAspect');
+      const selectFormat = document.getElementById('selectFormat');
+      const qualityWrapper = document.getElementById('qualityWrapper');
+      const rangeQuality = document.getElementById('rangeQuality');
+      const qualityValue = document.getElementById('qualityValue');
+      const btnApply = document.getElementById('btnApply');
+      const presetBtns = document.querySelectorAll('.preset-btn');
+
+      const outputPreview = document.getElementById('outputPreview');
+      const outputPreviewEmpty = document.getElementById('outputPreviewEmpty');
+      const outDimensions = document.getElementById('outDimensions');
+      const outFormatLabel = document.getElementById('outFormatLabel');
+      const outSize = document.getElementById('outSize');
+      const outChars = document.getElementById('outChars');
+      const sizeDeltaBadge = document.getElementById('sizeDeltaBadge');
+      const outputBase64 = document.getElementById('outputBase64');
+      const btnOutDataUrl = document.getElementById('btnOutDataUrl');
+      const btnOutRaw = document.getElementById('btnOutRaw');
+      const btnCopyImgTag = document.getElementById('btnCopyImgTag');
+      const btnCopyCss = document.getElementById('btnCopyCss');
+      const btnCopyMd = document.getElementById('btnCopyMd');
+      const snippetBtns = document.querySelectorAll('.snippet-btn');
+      const btnCopy = document.getElementById('btnCopy');
+      const copyBtnText = document.getElementById('copyBtnText');
+      const btnDownload = document.getElementById('btnDownload');
+      const toast = document.getElementById('toast');
+
+      // State Aplikasi
+      let loadedImage = null;
+      let originalWidth = 0;
+      let originalHeight = 0;
+      let originalBytes = 0;
+      let originalMime = 'image/png';
+      let currentOutputUrl = '';
+      let outputMode = 'dataurl'; // 'dataurl' | 'raw'
+      let previewMode = 'single'; // 'single' | 'split'
+      let splitPercent = 50;
+      let isDraggingSplit = false;
+      let debounceTimer = null;
+      let toastTimer = null;
+
+      // Helper: Tampilkan Toast Notifikasi
+      function showToast(message, isError = false) {
+        clearTimeout(toastTimer);
+        toast.textContent = message;
+        toast.className =
+          'fixed bottom-5 right-5 z-50 translate-y-0 opacity-100 pointer-events-none transition-all duration-300 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-medium shadow-lg text-white ' +
+          (isError ? 'bg-brand' : 'bg-slate-900');
+        toastTimer = setTimeout(() => {
+          toast.classList.add('translate-y-16', 'opacity-0');
+          toast.classList.remove('translate-y-0', 'opacity-100');
+        }, 2500);
+      }
+
+      // Helper: Format byte ke B / KB / MB
+      function formatBytes(bytes) {
+        if (!bytes || bytes <= 0) return '0 B';
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      // Helper: Estimasi ukuran byte biner dari string Data URL
+      function estimateBytesFromDataUrl(dataUrl) {
+        const parts = dataUrl.split(',');
+        if (parts.length < 2) return 0;
+        const base64 = parts[1].replace(/\s+/g, '');
+        const padding = (base64.match(/=+$/) || [''])[0].length;
+        return Math.max(0, Math.floor((base64.length * 3) / 4) - padding);
+      }
+
+      // Helper: Deteksi MIME type dari prefix Base64 mentah (magic bytes)
+      function detectMimeFromRawBase64(b64) {
+        const clean = b64.trim();
+        if (clean.startsWith('iVBORw0KGgo')) return 'image/png';
+        if (clean.startsWith('/9j/')) return 'image/jpeg';
+        if (clean.startsWith('UklGR')) return 'image/webp';
+        if (clean.startsWith('R0lGOD')) return 'image/gif';
+        if (clean.startsWith('PHN2Zy') || clean.startsWith('PD94bWw')) return 'image/svg+xml';
+        return 'image/png';
+      }
+
+      // Helper: Normalisasi input menjadi Data URL valid
+      function normalizeInputToDataUrl(raw) {
+        const trimmed = raw.trim();
+        if (!trimmed) return null;
+
+        if (/^data:image\/[a-zA-Z0-9+.-]+;base64,/i.test(trimmed)) {
+          return trimmed.replace(/\s+/g, '');
+        }
+
+        // Bersihkan spasi/baris baru untuk Base64 mentah
+        const cleaned = trimmed.replace(/\s+/g, '');
+        if (/^[A-Za-z0-9+/=]+$/.test(cleaned) && cleaned.length > 16) {
+          const mime = detectMimeFromRawBase64(cleaned);
+          return `data:${mime};base64,${cleaned}`;
+        }
+
+        return null;
+      }
+
+      // Helper: Label format rapi
+      function getFormatLabel(mime) {
+        const map = {
+          'image/png': 'PNG',
+          'image/jpeg': 'JPEG',
+          'image/jpg': 'JPEG',
+          'image/webp': 'WebP',
+          'image/gif': 'GIF',
+          'image/svg+xml': 'SVG',
+        };
+        return map[mime.toLowerCase()] || mime.replace('image/', '').toUpperCase();
+      }
+
+      // Helper: Aktifkan / nonaktifkan kontrol resize & output
+      function setControlsEnabled(enabled) {
+        rangeWidth.disabled = !enabled;
+        inputWidth.disabled = !enabled;
+        inputHeight.disabled = !enabled;
+        selectFormat.disabled = !enabled;
+        btnApply.disabled = !enabled;
+        btnCopy.disabled = !enabled;
+        btnDownload.disabled = !enabled;
+        presetBtns.forEach((btn) => (btn.disabled = !enabled));
+        snippetBtns.forEach((btn) => (btn.disabled = !enabled));
+      }
+
+      // Helper: Ambil string output sesuai mode Data URL atau Raw Base64
+      function getCurrentOutputText() {
+        if (!currentOutputUrl) return '';
+        if (outputMode === 'raw') {
+          const commaIndex = currentOutputUrl.indexOf(',');
+          return commaIndex >= 0 ? currentOutputUrl.slice(commaIndex + 1) : currentOutputUrl;
+        }
+        return currentOutputUrl;
+      }
+
+      // Helper: Perbarui tampilan textarea & jumlah karakter sesuai mode output
+      function refreshOutputText() {
+        const text = getCurrentOutputText();
+        outputBase64.value = text;
+        if (text) {
+          const label = outputMode === 'raw' ? 'karakter (raw)' : 'karakter';
+          outChars.textContent = `${text.length.toLocaleString('id-ID')} ${label}`;
+        }
+      }
+
+      // Helper: Terapkan mode output Data URL vs Raw Base64
+      function setOutputMode(mode) {
+        outputMode = mode;
+        const isDataUrl = mode === 'dataurl';
+        btnOutDataUrl.className = isDataUrl
+          ? 'rounded-lg bg-white px-3 py-1.5 text-slate-900 shadow-sm transition cursor-pointer'
+          : 'rounded-lg px-3 py-1.5 text-slate-500 hover:text-slate-800 transition cursor-pointer';
+        btnOutRaw.className = !isDataUrl
+          ? 'rounded-lg bg-white px-3 py-1.5 text-slate-900 shadow-sm transition cursor-pointer'
+          : 'rounded-lg px-3 py-1.5 text-slate-500 hover:text-slate-800 transition cursor-pointer';
+        outputBase64.placeholder = isDataUrl
+          ? 'String Data URL Base64 hasil resize akan muncul di sini...'
+          : 'String Raw Base64 (tanpa prefix data:image/...) akan muncul di sini...';
+        refreshOutputText();
+      }
+
+      // Helper: Terapkan mode preview Asli vs Split Before/After
+      function setPreviewMode(mode) {
+        previewMode = mode;
+        if (!loadedImage) return;
+        const isSplit = mode === 'split';
+        btnModeSingle.className = !isSplit
+          ? 'rounded-lg bg-white px-2.5 py-1 text-slate-900 shadow-sm transition cursor-pointer'
+          : 'rounded-lg px-2.5 py-1 text-slate-500 hover:text-slate-800 transition cursor-pointer';
+        btnModeSplit.className = isSplit
+          ? 'rounded-lg bg-white px-2.5 py-1 text-slate-900 shadow-sm transition cursor-pointer'
+          : 'rounded-lg px-2.5 py-1 text-slate-500 hover:text-slate-800 transition cursor-pointer';
+
+        originalPreview.classList.toggle('hidden', isSplit);
+        splitContainer.classList.toggle('hidden', !isSplit);
+        if (isSplit) updateSplitPosition(splitPercent);
+      }
+
+      // Helper: Perbarui posisi garis pembatas Split Before/After
+      function updateSplitPosition(pct) {
+        splitPercent = Math.max(0, Math.min(100, pct));
+        splitBeforeImg.style.clipPath = `inset(0 ${100 - splitPercent}% 0 0)`;
+        splitDivider.style.left = `${splitPercent}%`;
+      }
+
+      // Helper: Salin teks sembarang ke clipboard (aman untuk iFrame)
+      function copyTextToClipboard(text, successMsg) {
+        const temp = document.createElement('textarea');
+        temp.value = text;
+        temp.setAttribute('readonly', '');
+        temp.style.position = 'fixed';
+        temp.style.opacity = '0';
+        document.body.appendChild(temp);
+        temp.select();
+        temp.setSelectionRange(0, temp.value.length);
+        try {
+          document.execCommand('copy');
+          showToast(successMsg);
+          return true;
+        } catch (err) {
+          showToast('Gagal menyalin teks', true);
+          return false;
+        } finally {
+          document.body.removeChild(temp);
+        }
+      }
+
+      // Tampilkan / sembunyikan error input
+      function showError(msg) {
+        inputError.textContent = msg;
+        inputError.classList.remove('hidden');
+      }
+
+      function clearError() {
+        inputError.classList.add('hidden');
+        inputError.textContent = '';
+      }
+
+      // Tampilkan / sembunyikan slider kualitas
+      function updateQualityVisibility() {
+        const fmt = selectFormat.value;
+        if (fmt === 'image/jpeg' || fmt === 'image/webp') {
+          qualityWrapper.classList.remove('hidden');
+        } else {
+          qualityWrapper.classList.add('hidden');
+        }
+      }
+
+      // Proses Decode Input Base64 menjadi Gambar
+      function decodeBase64() {
+        clearError();
+        const raw = inputBase64.value;
+        inputCharCount.textContent = `${raw.length.toLocaleString('id-ID')} karakter`;
+
+        if (!raw.trim()) {
+          showError('Silakan tempelkan string Base64 atau Data URL terlebih dahulu.');
+          return;
+        }
+
+        const dataUrl = normalizeInputToDataUrl(raw);
+        if (!dataUrl) {
+          showError('Format data Base64 tidak valid. Pastikan diawali data:image/...;base64, atau string Base64 gambar yang utuh.');
+          return;
+        }
+
+        const img = new Image();
+        img.onload = function () {
+          loadedImage = img;
+          originalWidth = img.naturalWidth;
+          originalHeight = img.naturalHeight;
+          originalBytes = estimateBytesFromDataUrl(dataUrl);
+
+          const mimeMatch = dataUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,/i);
+          originalMime = mimeMatch ? mimeMatch[1].toLowerCase() : 'image/png';
+
+          // Tampilkan preview asli
+          originalPreview.src = dataUrl;
+          splitBeforeImg.src = dataUrl;
+          previewModeToggle.classList.remove('hidden');
+          setPreviewMode(previewMode);
+          previewEmptyState.classList.add('hidden');
+          originalBadge.textContent = getFormatLabel(originalMime);
+          originalBadge.classList.remove('hidden');
+
+          // Isi metadata asli
+          metaFormat.textContent = getFormatLabel(originalMime);
+          metaWidth.textContent = `${originalWidth} px`;
+          metaHeight.textContent = `${originalHeight} px`;
+          metaSize.textContent = formatBytes(originalBytes);
+
+          // Atur batas slider & nilai awal resize
+          const maxSlider = Math.max(originalWidth * 2, 1200);
+          rangeWidth.min = 16;
+          rangeWidth.max = Math.min(maxSlider, 4096);
+          rangeWidth.value = originalWidth;
+          inputWidth.value = originalWidth;
+          inputHeight.value = originalHeight;
+
+          // Sesuaikan default format output
+          if (originalMime === 'image/jpeg' || originalMime === 'image/webp' || originalMime === 'image/png') {
+            selectFormat.value = originalMime;
+          } else {
+            selectFormat.value = 'image/png';
+          }
+          updateQualityVisibility();
+          setControlsEnabled(true);
+
+          // Langsung generate output awal
+          renderResizedImage();
+        };
+
+        img.onerror = function () {
+          showError('Gagal merender gambar dari data Base64 tersebut. Periksa kembali apakah datanya tidak terpotong.');
+        };
+
+        img.src = dataUrl;
+      }
+
+      // Render Ulang Gambar via HTML5 Canvas sesuai Lebar/Tinggi & Format Baru
+      function renderResizedImage() {
+        if (!loadedImage) return;
+
+        let targetW = parseInt(inputWidth.value, 10);
+        let targetH = parseInt(inputHeight.value, 10);
+
+        if (!Number.isFinite(targetW) || targetW < 1) targetW = originalWidth;
+        if (!Number.isFinite(targetH) || targetH < 1) targetH = originalHeight;
+
+        targetW = Math.min(Math.max(targetW, 1), 4096);
+        targetH = Math.min(Math.max(targetH, 1), 4096);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+
+        const format = selectFormat.value;
+        const quality = parseInt(rangeQuality.value, 10) / 100;
+
+        // Untuk JPEG, isi latar belakang putih agar area transparan tidak menjadi hitam
+        if (format === 'image/jpeg') {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, targetW, targetH);
+        }
+
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(loadedImage, 0, 0, targetW, targetH);
+
+        let newDataUrl;
+        try {
+          if (format === 'image/png') {
+            newDataUrl = canvas.toDataURL('image/png');
+          } else {
+            newDataUrl = canvas.toDataURL(format, quality);
+          }
+        } catch (err) {
+          showToast('Gagal mengonversi gambar ke format tersebut.', true);
+          return;
+        }
+
+        currentOutputUrl = newDataUrl;
+        const newBytes = estimateBytesFromDataUrl(newDataUrl);
+
+        // Update UI Output
+        refreshOutputText();
+        outputPreview.src = newDataUrl;
+        splitAfterImg.src = newDataUrl;
+        outputPreview.classList.remove('hidden');
+        outputPreviewEmpty.classList.add('hidden');
+
+        outDimensions.textContent = `${targetW} × ${targetH} px`;
+        outFormatLabel.textContent = `Format ${getFormatLabel(format)}`;
+        outSize.textContent = formatBytes(newBytes);
+
+        // Tampilkan perbandingan ukuran
+        if (originalBytes > 0) {
+          const diffPercent = ((newBytes - originalBytes) / originalBytes) * 100;
+          sizeDeltaBadge.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-700', 'bg-amber-50', 'text-amber-700', 'bg-slate-100', 'text-slate-600');
+          if (diffPercent < -0.5) {
+            sizeDeltaBadge.textContent = `Hemat ${Math.abs(diffPercent).toFixed(1)}% dari ukuran asli`;
+            sizeDeltaBadge.classList.add('bg-emerald-50', 'text-emerald-700');
+          } else if (diffPercent > 0.5) {
+            sizeDeltaBadge.textContent = `Bertambah +${diffPercent.toFixed(1)}% dari ukuran asli`;
+            sizeDeltaBadge.classList.add('bg-amber-50', 'text-amber-700');
+          } else {
+            sizeDeltaBadge.textContent = 'Ukuran kurang lebih sama';
+            sizeDeltaBadge.classList.add('bg-slate-100', 'text-slate-600');
+          }
+        }
+      }
+
+      // Buat Contoh Gambar PNG Base64 secara Dinamis
+      function loadSampleImage() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 960;
+        canvas.height = 540;
+        const ctx = canvas.getContext('2d');
+
+        // Latar gradasi bersih
+        const grad = ctx.createLinearGradient(0, 0, 960, 540);
+        grad.addColorStop(0, '#0f172a');
+        grad.addColorStop(0.55, '#1e293b');
+        grad.addColorStop(1, '#334155');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 960, 540);
+
+        // Aksen geometris merah & transparan
+        ctx.fillStyle = '#ee1522';
+        ctx.beginPath();
+        ctx.arc(820, 120, 160, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(255,255,255,0.06)';
+        ctx.beginPath();
+        ctx.arc(140, 480, 210, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Kartu konten
+        ctx.fillStyle = 'rgba(255,255,255,0.08)';
+        ctx.fillRect(72, 130, 520, 280);
+
+        // Teks contoh
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 46px Inter, sans-serif';
+        ctx.fillText('Base64 Image Studio', 105, 225);
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '500 22px Inter, sans-serif';
+        ctx.fillText('Ubah lebar gambar di bawah untuk melihat', 105, 275);
+        ctx.fillText('perubahan ukuran data Base64 secara instan.', 105, 310);
+        ctx.fillText('by Musowwir Lubis.', 105, 345);
+
+        ctx.fillStyle = '#ee1522';
+        ctx.fillRect(105, 355, 190, 6);
+
+        const sampleDataUrl = canvas.toDataURL('image/png');
+        inputBase64.value = sampleDataUrl;
+        decodeBase64();
+        showToast('Contoh gambar 960 × 540 PNG berhasil dimuat');
+      }
+
+      // Reset seluruh tampilan
+      function clearAll() {
+        loadedImage = null;
+        originalWidth = 0;
+        originalHeight = 0;
+        originalBytes = 0;
+        currentOutputUrl = '';
+
+        inputBase64.value = '';
+        inputCharCount.textContent = '0 karakter';
+        clearError();
+
+        originalPreview.classList.add('hidden');
+        originalPreview.removeAttribute('src');
+        splitContainer.classList.add('hidden');
+        splitBeforeImg.removeAttribute('src');
+        splitAfterImg.removeAttribute('src');
+        previewModeToggle.classList.add('hidden');
+        previewEmptyState.classList.remove('hidden');
+        originalBadge.classList.add('hidden');
+
+        metaFormat.textContent = '—';
+        metaWidth.textContent = '—';
+        metaHeight.textContent = '—';
+        metaSize.textContent = '—';
+
+        inputWidth.value = '';
+        inputHeight.value = '';
+        outputBase64.value = '';
+        outputPreview.classList.add('hidden');
+        outputPreview.removeAttribute('src');
+        outputPreviewEmpty.classList.remove('hidden');
+        outDimensions.textContent = '—';
+        outFormatLabel.textContent = '—';
+        outSize.textContent = '—';
+        outChars.textContent = '0 karakter';
+        sizeDeltaBadge.classList.add('hidden');
+
+        setControlsEnabled(false);
+      }
+
+      // Event Listeners
+      btnDecode.addEventListener('click', decodeBase64);
+      btnSample.addEventListener('click', loadSampleImage);
+      btnClear.addEventListener('click', clearAll);
+
+      // Update hitung karakter & auto-decode ringan saat paste
+      inputBase64.addEventListener('input', () => {
+        inputCharCount.textContent = `${inputBase64.value.length.toLocaleString('id-ID')} karakter`;
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => {
+          if (inputBase64.value.trim().length > 32) {
+            decodeBase64();
+          }
+        }, 450);
+      });
+
+      // Sinkronisasi slider lebar
+      rangeWidth.addEventListener('input', () => {
+        const w = parseInt(rangeWidth.value, 10);
+        inputWidth.value = w;
+        if (lockAspect.checked && originalWidth > 0) {
+          inputHeight.value = Math.max(1, Math.round((w * originalHeight) / originalWidth));
+        }
+        renderResizedImage();
+      });
+
+      // Sinkronisasi input lebar manual
+      inputWidth.addEventListener('input', () => {
+        const w = parseInt(inputWidth.value, 10);
+        if (!Number.isFinite(w) || w < 1) return;
+        if (w <= parseInt(rangeWidth.max, 10)) rangeWidth.value = w;
+        if (lockAspect.checked && originalWidth > 0) {
+          inputHeight.value = Math.max(1, Math.round((w * originalHeight) / originalWidth));
+        }
+        renderResizedImage();
+      });
+
+      // Sinkronisasi input tinggi manual
+      inputHeight.addEventListener('input', () => {
+        const h = parseInt(inputHeight.value, 10);
+        if (!Number.isFinite(h) || h < 1) return;
+        if (lockAspect.checked && originalHeight > 0) {
+          const w = Math.max(1, Math.round((h * originalWidth) / originalHeight));
+          inputWidth.value = w;
+          if (w <= parseInt(rangeWidth.max, 10)) rangeWidth.value = w;
+        }
+        renderResizedImage();
+      });
+
+      // Tombol Preset Persentase
+      presetBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (!loadedImage) return;
+          const scale = parseFloat(btn.dataset.scale);
+          const w = Math.max(16, Math.round(originalWidth * scale));
+          const h = Math.max(16, Math.round(originalHeight * scale));
+          inputWidth.value = w;
+          inputHeight.value = h;
+          rangeWidth.value = Math.min(w, parseInt(rangeWidth.max, 10));
+          renderResizedImage();
+        });
+      });
+
+      // Perubahan format & kualitas
+      selectFormat.addEventListener('change', () => {
+        updateQualityVisibility();
+        renderResizedImage();
+      });
+
+      rangeQuality.addEventListener('input', () => {
+        qualityValue.textContent = `${rangeQuality.value}%`;
+        renderResizedImage();
+      });
+
+      btnApply.addEventListener('click', renderResizedImage);
+
+      // Salin Base64 ke clipboard
+      btnCopy.addEventListener('click', () => {
+        const text = getCurrentOutputText();
+        if (!text) return;
+        const label = outputMode === 'raw' ? 'Raw Base64' : 'Data URL Base64';
+        if (copyTextToClipboard(text, `${label} tersalin ke clipboard!`)) {
+          copyBtnText.textContent = 'Tersalin!';
+          setTimeout(() => {
+            copyBtnText.textContent = 'Salin Base64';
+          }, 1800);
+        }
+      });
+
+      // Toggle Mode Raw vs Data URL
+      btnOutDataUrl.addEventListener('click', () => setOutputMode('dataurl'));
+      btnOutRaw.addEventListener('click', () => setOutputMode('raw'));
+
+      // Copy Snippet: <img>, CSS background-image, Markdown
+      btnCopyImgTag.addEventListener('click', () => {
+        if (!currentOutputUrl) return;
+        const w = inputWidth.value || '';
+        const h = inputHeight.value || '';
+        const tag = `<img src="${currentOutputUrl}" alt="Gambar" width="${w}" height="${h}" />`;
+        copyTextToClipboard(tag, 'Snippet <img> tersalin!');
+      });
+
+      btnCopyCss.addEventListener('click', () => {
+        if (!currentOutputUrl) return;
+        const css = `background-image: url("${currentOutputUrl}");`;
+        copyTextToClipboard(css, 'Snippet CSS background-image tersalin!');
+      });
+
+      btnCopyMd.addEventListener('click', () => {
+        if (!currentOutputUrl) return;
+        const md = `![Gambar](${currentOutputUrl})`;
+        copyTextToClipboard(md, 'Snippet Markdown tersalin!');
+      });
+
+      // Toggle Mode Preview: Asli vs Split Before/After
+      btnModeSingle.addEventListener('click', () => setPreviewMode('single'));
+      btnModeSplit.addEventListener('click', () => setPreviewMode('split'));
+
+      function handleSplitMove(clientX) {
+        const rect = splitContainer.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        const pct = ((clientX - rect.left) / rect.width) * 100;
+        updateSplitPosition(pct);
+      }
+
+      splitContainer.addEventListener('mousedown', (e) => {
+        isDraggingSplit = true;
+        handleSplitMove(e.clientX);
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!isDraggingSplit) return;
+        handleSplitMove(e.clientX);
+      });
+      window.addEventListener('mouseup', () => {
+        isDraggingSplit = false;
+      });
+
+      splitContainer.addEventListener('touchstart', (e) => {
+        if (!e.touches.length) return;
+        isDraggingSplit = true;
+        handleSplitMove(e.touches[0].clientX);
+      }, { passive: true });
+      window.addEventListener('touchmove', (e) => {
+        if (!isDraggingSplit || !e.touches.length) return;
+        handleSplitMove(e.touches[0].clientX);
+      }, { passive: true });
+      window.addEventListener('touchend', () => {
+        isDraggingSplit = false;
+      });
+
+      // Unduh gambar hasil resize
+      btnDownload.addEventListener('click', () => {
+        if (!currentOutputUrl) return;
+        const fmt = selectFormat.value;
+        const ext = fmt === 'image/jpeg' ? 'jpg' : fmt === 'image/webp' ? 'webp' : 'png';
+        const link = document.createElement('a');
+        link.href = currentOutputUrl;
+        link.download = `resized-${inputWidth.value}x${inputHeight.value}.${ext}`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showToast('Gambar berhasil diunduh');
+      });
+    })();
+  </script>
+</body>
+</html>
